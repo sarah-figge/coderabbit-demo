@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CodeRabbit Account Health & Expansion Dashboard</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1419;
+      --surface: #1a2332;
+      --surface-raised: #222d3d;
+      --border: #2d3a4d;
+      --text: #e8edf4;
+      --text-muted: #8b9cb3;
+      --text-dim: #5c6b7f;
+      --accent: #ff570a;
+      --accent-soft: rgba(255, 87, 10, 0.12);
+      --risk: #ef4444;
+      --risk-bg: rgba(239, 68, 68, 0.08);
+      --risk-border: rgba(239, 68, 68, 0.25);
+      --expand: #22c55e;
+      --expand-bg: rgba(34, 197, 94, 0.08);
+      --expand-border: rgba(34, 197, 94, 0.25);
+      --monitor: #f59e0b;
+      --radius: 10px;
+      --shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .dashboard {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 32px 24px 48px;
+    }
+
+    .header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .logo {
+      width: 44px;
+      height: 44px;
+      background: linear-gradient(135deg, var(--accent) 0%, #ff8c42 100%);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 18px;
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    .header h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .header .subtitle {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .header-meta {
+      text-align: right;
+      font-size: 0.8rem;
+      color: var(--text-dim);
+    }
+
+    .header-meta strong {
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .summary-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+
+    @media (max-width: 640px) {
+      .summary-bar { grid-template-columns: 1fr; }
+    }
+
+    .summary-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .summary-card .icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+      flex-shrink: 0;
+    }
+
+    .summary-card.total .icon { background: var(--accent-soft); color: var(--accent); }
+    .summary-card.risk .icon { background: var(--risk-bg); color: var(--risk); }
+    .summary-card.expand .icon { background: var(--expand-bg); color: var(--expand); }
+
+    .summary-card .label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .summary-card .value {
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+
+    .summary-card.total .value { color: var(--text); }
+    .summary-card.risk .value { color: var(--risk); }
+    .summary-card.expand .value { color: var(--expand); }
+
+    .summary-card .detail {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .panels {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    @media (max-width: 1100px) {
+      .panels { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .panel-header.risk {
+      background: var(--risk-bg);
+      border-bottom-color: var(--risk-border);
+    }
+
+    .panel-header.expand {
+      background: var(--expand-bg);
+      border-bottom-color: var(--expand-border);
+    }
+
+    .panel-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .panel-title h2 {
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .panel-header.risk .panel-title h2 { color: #fca5a5; }
+    .panel-header.expand .panel-title h2 { color: #86efac; }
+
+    .panel-badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 20px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .panel-header.risk .panel-badge {
+      background: rgba(239, 68, 68, 0.2);
+      color: var(--risk);
+    }
+
+    .panel-header.expand .panel-badge {
+      background: rgba(34, 197, 94, 0.2);
+      color: var(--expand);
+    }
+
+    .panel-desc {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .panel-body {
+      padding: 0;
+      max-height: 780px;
+      overflow-y: auto;
+    }
+
+    .panel-body::-webkit-scrollbar { width: 6px; }
+    .panel-body::-webkit-scrollbar-track { background: transparent; }
+    .panel-body::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 3px;
+    }
+
+    .account-card {
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--border);
+      transition: background 0.15s ease;
+    }
+
+    .account-card:last-child { border-bottom: none; }
+    .account-card:hover { background: var(--surface-raised); }
+
+    .account-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .account-name {
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .account-segment {
+      font-size: 0.72rem;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .tier-badge {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .tier-badge.at-risk {
+      background: rgba(239, 68, 68, 0.15);
+      color: #fca5a5;
+      border: 1px solid var(--risk-border);
+    }
+
+    .tier-badge.expand {
+      background: rgba(34, 197, 94, 0.15);
+      color: #86efac;
+      border: 1px solid var(--expand-border);
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 600px) {
+      .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .metric {
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    .metric-label {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-dim);
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .metric-value {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .metric-value.bad { color: var(--risk); }
+    .metric-value.good { color: var(--expand); }
+    .metric-value.warn { color: var(--monitor); }
+
+    .trend-arrow {
+      font-size: 1rem;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .trend-arrow.up { color: var(--risk); }
+    .trend-arrow.down { color: var(--expand); }
+    .trend-arrow.flat { color: var(--monitor); }
+
+    .recommended-action {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      line-height: 1.45;
+    }
+
+    .recommended-action.risk {
+      background: rgba(239, 68, 68, 0.06);
+      border: 1px solid var(--risk-border);
+      color: #fca5a5;
+    }
+
+    .recommended-action.expand {
+      background: rgba(34, 197, 94, 0.06);
+      border: 1px solid var(--expand-border);
+      color: #86efac;
+    }
+
+    .recommended-action .action-label {
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-size: 0.65rem;
+      white-space: nowrap;
+      padding-top: 2px;
+      color: var(--text-muted);
+    }
+
+    .recommended-action .action-text {
+      color: var(--text-muted);
+    }
+
+    .empty-state {
+      padding: 48px 24px;
+      text-align: center;
+      color: var(--text-dim);
+      font-size: 0.88rem;
+    }
+
+    .footer-note {
+      margin-top: 28px;
+      padding: 14px 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .footer-note .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--monitor);
+      flex-shrink: 0;
+    }
+
+    .tier-rules {
+      margin-top: 16px;
+      padding: 14px 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 0.72rem;
+      color: var(--text-dim);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    @media (max-width: 900px) {
+      .tier-rules { grid-template-columns: 1fr; }
+    }
+
+    .tier-rules strong { color: var(--text-muted); }
+    .tier-rules .rule-risk strong { color: #fca5a5; }
+    .tier-rules .rule-monitor strong { color: #fcd34d; }
+    .tier-rules .rule-expand strong { color: #86efac; }
+  </style>
+</head>
+<body>
+  <div class="dashboard">
+    <header class="header">
+      <div class="header-left">
+        <div class="logo">CR</div>
+        <div>
+          <h1>CodeRabbit Account Health &amp; Expansion Dashboard</h1>
+          <p class="subtitle">Commercial segment · Account intelligence overview</p>
+        </div>
+      </div>
+      <div class="header-meta">
+        <div>Reporting period: <strong>Last 30 days</strong></div>
+        <div>Generated: <strong id="generated-date"></strong></div>
+      </div>
+    </header>
+
+    <section class="summary-bar" aria-label="Summary metrics">
+      <div class="summary-card total">
+        <div class="icon">&#9673;</div>
+        <div>
+          <div class="label">Total Accounts</div>
+          <div class="value" id="total-accounts">—</div>
+          <div class="detail">Commercial segment portfolio</div>
+        </div>
+      </div>
+      <div class="summary-card risk">
+        <div class="icon">&#9888;</div>
+        <div>
+          <div class="label">At Risk</div>
+          <div class="value" id="total-at-risk">—</div>
+          <div class="detail">Needs immediate attention</div>
+        </div>
+      </div>
+      <div class="summary-card expand">
+        <div class="icon">&#8593;</div>
+        <div>
+          <div class="label">Expansion Opportunities</div>
+          <div class="value" id="total-expand">—</div>
+          <div class="detail">Ready for upsell conversations</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panels">
+      <div class="panel" id="panel-attention">
+        <div class="panel-header risk">
+          <div>
+            <div class="panel-title">
+              <h2>Needs Attention</h2>
+              <span class="panel-badge" id="attention-count">0 accounts</span>
+            </div>
+            <p class="panel-desc">Low utilization, declining engagement, or poor adoption signals</p>
+          </div>
+        </div>
+        <div class="panel-body" id="attention-list"></div>
+      </div>
+
+      <div class="panel" id="panel-expand">
+        <div class="panel-header expand">
+          <div>
+            <div class="panel-title">
+              <h2>Ready to Expand</h2>
+              <span class="panel-badge" id="expand-count">0 accounts</span>
+            </div>
+            <p class="panel-desc">High engagement, strong ROI signals, and approaching seat capacity</p>
+          </div>
+        </div>
+        <div class="panel-body" id="expand-list"></div>
+      </div>
+    </section>
+
+    <div class="footer-note">
+      <span class="dot"></span>
+      <span><strong id="monitor-count">0</strong> accounts in <strong>Monitor</strong> tier are stable but not shown above — review separately for proactive check-ins.</span>
+    </div>
+
+    <div class="tier-rules" aria-label="Health tier scoring rules">
+      <div class="rule-risk"><strong>At Risk</strong> — Utilization &lt;40%, acceptance &lt;40%, merge time ↑, PR coverage &lt;50%, or inactive &gt;20 days</div>
+      <div class="rule-monitor"><strong>Monitor</strong> — Utilization 40–75%, flat merge times →, acceptance 40–60%</div>
+      <div class="rule-expand"><strong>Expand</strong> — Utilization &gt;75%, merge time ↓, acceptance &gt;60%, PR coverage &gt;85%, at seat capacity</div>
+    </div>
+  </div>
+
+  <script>
+    const rawAccounts = [
+      {
+        company: "Nimbus Analytics",
+        segment: "Commercial",
+        seatsPurchased: 50,
+        activeUsers: 12,
+        prsReviewed30d: 18,
+        avgPrsPerUser: 1.5,
+        commentAcceptanceRate: 22,
+        reviewerHoursSaved: 6,
+        avgTimeToMerge: 4.2,
+        mergeTimeTrend: "up",
+        prCoverage: 32,
+        bugsCaughtPerPr: 0.3,
+        daysSinceLastActive: 28
+      },
+      {
+        company: "Vertex Systems",
+        segment: "Commercial",
+        seatsPurchased: 75,
+        activeUsers: 19,
+        prsReviewed30d: 31,
+        avgPrsPerUser: 1.6,
+        commentAcceptanceRate: 28,
+        reviewerHoursSaved: 11,
+        avgTimeToMerge: 3.8,
+        mergeTimeTrend: "up",
+        prCoverage: 38,
+        bugsCaughtPerPr: 0.4,
+        daysSinceLastActive: 25
+      },
+      {
+        company: "CloudForge Inc.",
+        segment: "Commercial",
+        seatsPurchased: 40,
+        activeUsers: 8,
+        prsReviewed30d: 9,
+        avgPrsPerUser: 1.1,
+        commentAcceptanceRate: 19,
+        reviewerHoursSaved: 3,
+        avgTimeToMerge: 5.1,
+        mergeTimeTrend: "up",
+        prCoverage: 28,
+        bugsCaughtPerPr: 0.2,
+        daysSinceLastActive: 35
+      },
+      {
+        company: "DataPulse Labs",
+        segment: "Commercial",
+        seatsPurchased: 60,
+        activeUsers: 15,
+        prsReviewed30d: 22,
+        avgPrsPerUser: 1.5,
+        commentAcceptanceRate: 31,
+        reviewerHoursSaved: 8,
+        avgTimeToMerge: 4.5,
+        mergeTimeTrend: "up",
+        prCoverage: 42,
+        bugsCaughtPerPr: 0.3,
+        daysSinceLastActive: 22
+      },
+      {
+        company: "SyncBridge Technologies",
+        segment: "Commercial",
+        seatsPurchased: 30,
+        activeUsers: 6,
+        prsReviewed30d: 5,
+        avgPrsPerUser: 0.8,
+        commentAcceptanceRate: 15,
+        reviewerHoursSaved: 2,
+        avgTimeToMerge: 6.2,
+        mergeTimeTrend: "up",
+        prCoverage: 22,
+        bugsCaughtPerPr: 0.1,
+        daysSinceLastActive: 42
+      },
+      {
+        company: "QuantumStack",
+        segment: "Commercial",
+        seatsPurchased: 100,
+        activeUsers: 82,
+        prsReviewed30d: 412,
+        avgPrsPerUser: 5.0,
+        commentAcceptanceRate: 71,
+        reviewerHoursSaved: 148,
+        avgTimeToMerge: 1.4,
+        mergeTimeTrend: "down",
+        prCoverage: 92,
+        bugsCaughtPerPr: 2.8,
+        daysSinceLastActive: 1
+      },
+      {
+        company: "Helix DevOps",
+        segment: "Commercial",
+        seatsPurchased: 80,
+        activeUsers: 68,
+        prsReviewed30d: 340,
+        avgPrsPerUser: 5.0,
+        commentAcceptanceRate: 68,
+        reviewerHoursSaved: 122,
+        avgTimeToMerge: 1.6,
+        mergeTimeTrend: "down",
+        prCoverage: 88,
+        bugsCaughtPerPr: 2.5,
+        daysSinceLastActive: 2
+      },
+      {
+        company: "Apex Code Co.",
+        segment: "Commercial",
+        seatsPurchased: 55,
+        activeUsers: 47,
+        prsReviewed30d: 235,
+        avgPrsPerUser: 5.0,
+        commentAcceptanceRate: 74,
+        reviewerHoursSaved: 84,
+        avgTimeToMerge: 1.2,
+        mergeTimeTrend: "down",
+        prCoverage: 90,
+        bugsCaughtPerPr: 3.1,
+        daysSinceLastActive: 1
+      },
+      {
+        company: "Streamline AI",
+        segment: "Commercial",
+        seatsPurchased: 45,
+        activeUsers: 38,
+        prsReviewed30d: 190,
+        avgPrsPerUser: 5.0,
+        commentAcceptanceRate: 69,
+        reviewerHoursSaved: 68,
+        avgTimeToMerge: 1.5,
+        mergeTimeTrend: "down",
+        prCoverage: 91,
+        bugsCaughtPerPr: 2.6,
+        daysSinceLastActive: 3
+      },
+      {
+        company: "PixelForge Software",
+        segment: "Commercial",
+        seatsPurchased: 65,
+        activeUsers: 54,
+        prsReviewed30d: 270,
+        avgPrsPerUser: 5.0,
+        commentAcceptanceRate: 72,
+        reviewerHoursSaved: 97,
+        avgTimeToMerge: 1.3,
+        mergeTimeTrend: "down",
+        prCoverage: 89,
+        bugsCaughtPerPr: 2.9,
+        daysSinceLastActive: 1
+      },
+      {
+        company: "BlueShift Dynamics",
+        segment: "Commercial",
+        seatsPurchased: 35,
+        activeUsers: 24,
+        prsReviewed30d: 96,
+        avgPrsPerUser: 4.0,
+        commentAcceptanceRate: 52,
+        reviewerHoursSaved: 34,
+        avgTimeToMerge: 2.4,
+        mergeTimeTrend: "flat",
+        prCoverage: 68,
+        bugsCaughtPerPr: 1.4,
+        daysSinceLastActive: 8
+      },
+      {
+        company: "Orbit Platform",
+        segment: "Commercial",
+        seatsPurchased: 50,
+        activeUsers: 32,
+        prsReviewed30d: 112,
+        avgPrsPerUser: 3.5,
+        commentAcceptanceRate: 48,
+        reviewerHoursSaved: 40,
+        avgTimeToMerge: 2.6,
+        mergeTimeTrend: "flat",
+        prCoverage: 72,
+        bugsCaughtPerPr: 1.2,
+        daysSinceLastActive: 5
+      },
+      {
+        company: "Lattice Security",
+        segment: "Commercial",
+        seatsPurchased: 40,
+        activeUsers: 26,
+        prsReviewed30d: 78,
+        avgPrsPerUser: 3.0,
+        commentAcceptanceRate: 55,
+        reviewerHoursSaved: 28,
+        avgTimeToMerge: 2.2,
+        mergeTimeTrend: "flat",
+        prCoverage: 74,
+        bugsCaughtPerPr: 1.5,
+        daysSinceLastActive: 10
+      },
+      {
+        company: "NovaBuild",
+        segment: "Commercial",
+        seatsPurchased: 25,
+        activeUsers: 16,
+        prsReviewed30d: 52,
+        avgPrsPerUser: 3.3,
+        commentAcceptanceRate: 50,
+        reviewerHoursSaved: 19,
+        avgTimeToMerge: 2.8,
+        mergeTimeTrend: "flat",
+        prCoverage: 66,
+        bugsCaughtPerPr: 1.1,
+        daysSinceLastActive: 12
+      },
+      {
+        company: "CircuitWorks",
+        segment: "Commercial",
+        seatsPurchased: 70,
+        activeUsers: 44,
+        prsReviewed30d: 154,
+        avgPrsPerUser: 3.5,
+        commentAcceptanceRate: 47,
+        reviewerHoursSaved: 55,
+        avgTimeToMerge: 2.5,
+        mergeTimeTrend: "flat",
+        prCoverage: 75,
+        bugsCaughtPerPr: 1.3,
+        daysSinceLastActive: 7
+      }
+    ];
+
+    const atRiskActions = {
+      "Nimbus Analytics": "Schedule a re-enablement workshop with the eng lead — 28 days inactive and only 32% PR coverage.",
+      "Vertex Systems": "Reach out to exec sponsor to identify blockers — merge times trending up with 38 unused seats.",
+      "CloudForge Inc.": "Offer a 1:1 onboarding refresh for dormant users — 35 days since last activity, 19% acceptance rate.",
+      "DataPulse Labs": "Review repo integration config with DevOps — low AI-first review coverage at 42%.",
+      "SyncBridge Technologies": "Escalate to CSM for churn-risk call — 42 days inactive, 15% acceptance, merge time ↑ to 6.2 days."
+    };
+
+    const expandActions = {
+      "QuantumStack": "Open expansion conversation — 82% seat utilization, 148 hrs saved; propose 20-seat add-on before renewal.",
+      "Helix DevOps": "Share ROI report at QBR — 2.5 bugs/PR caught, merge time down to 1.6 days; discuss adjacent team rollout.",
+      "Apex Code Co.": "Pre-renewal upsell — 85% capacity, 74% acceptance; pitch enterprise tier with advanced security features.",
+      "Streamline AI": "Propose team-wide rollout to Platform & Infra squads — 91% PR coverage, only 7 seats remaining.",
+      "PixelForge Software": "Lead with value story — 97 reviewer hrs saved, merge ↓ to 1.3 days; recommend 15-seat expansion bundle."
+    };
+
+    function computeSeatUtilization(seats, active) {
+      return Math.round((active / seats) * 100);
+    }
+
+    function computeHealthTier(a) {
+      const atRisk =
+        a.seatUtilization < 40 ||
+        a.commentAcceptanceRate < 40 ||
+        a.mergeTimeTrend === "up" ||
+        a.prCoverage < 50 ||
+        a.daysSinceLastActive > 20;
+
+      if (atRisk) return "At Risk";
+
+      const expand =
+        a.seatUtilization > 75 &&
+        a.mergeTimeTrend === "down" &&
+        a.commentAcceptanceRate > 60 &&
+        a.prCoverage > 85;
+
+      if (expand) return "Expand";
+
+      return "Monitor";
+    }
+
+    function getRecommendedAction(account) {
+      if (account.healthTier === "At Risk") {
+        return atRiskActions[account.company] ||
+          "Schedule re-engagement call — review adoption blockers and offer enablement support.";
+      }
+      if (account.healthTier === "Expand") {
+        return expandActions[account.company] ||
+          "Initiate expansion conversation — strong ROI signals and approaching seat capacity.";
+      }
+      return null;
+    }
+
+    const accounts = rawAccounts.map(raw => {
+      const seatUtilization = computeSeatUtilization(raw.seatsPurchased, raw.activeUsers);
+      const enriched = { ...raw, seatUtilization };
+      enriched.healthTier = computeHealthTier(enriched);
+      enriched.recommendedAction = getRecommendedAction(enriched);
+      return enriched;
+    });
+
+    const TREND = { up: "↑", down: "↓", flat: "→" };
+
+    function fmtPct(n) { return n + "%"; }
+    function fmtNum(n) { return n.toLocaleString(); }
+    function fmtDecimal(n) { return n.toFixed(1); }
+
+    function trendMarkup(trend) {
+      const arrow = TREND[trend];
+      return `<span class="trend-arrow ${trend}">${arrow}</span>`;
+    }
+
+    function metricClass(key, value, account) {
+      const tier = account.healthTier;
+      if (key === "utilization") {
+        if (value < 40) return "bad";
+        if (value > 75) return "good";
+        return "warn";
+      }
+      if (key === "acceptance") {
+        if (value < 40) return "bad";
+        if (value > 60) return "good";
+        return "warn";
+      }
+      if (key === "prCoverage") {
+        if (value < 50) return "bad";
+        if (value > 85) return "good";
+        return "warn";
+      }
+      if (key === "lastActive") {
+        if (value > 20) return "bad";
+        if (value <= 3) return "good";
+        return "";
+      }
+      if (key === "bugs") {
+        if (tier === "Expand" && value >= 2) return "good";
+        if (tier === "At Risk" && value < 0.5) return "bad";
+      }
+      return "";
+    }
+
+    function renderAccountCard(account) {
+      const tierClass = account.healthTier === "At Risk" ? "at-risk" : "expand";
+      const actionClass = account.healthTier === "At Risk" ? "risk" : "expand";
+
+      return `
+        <article class="account-card">
+          <div class="account-top">
+            <div>
+              <div class="account-name">${account.company}</div>
+              <div class="account-segment">${account.segment}</div>
+            </div>
+            <span class="tier-badge ${tierClass}">${account.healthTier}</span>
+          </div>
+          <div class="metrics-grid">
+            <div class="metric">
+              <div class="metric-label">Seats / Active</div>
+              <div class="metric-value">${account.seatsPurchased} / ${account.activeUsers}</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">Seat Utilization</div>
+              <div class="metric-value ${metricClass("utilization", account.seatUtilization, account)}">${fmtPct(account.seatUtilization)}</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">PRs (30d)</div>
+              <div class="metric-value">${fmtNum(account.prsReviewed30d)}</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">Avg PRs / User</div>
+              <div class="metric-value">${fmtDecimal(account.avgPrsPerUser)}</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">Acceptance Rate</div>
+              <div class="metric-value ${metricClass("acceptance", account.commentAcceptanceRate, account)}">${fmtPct(account.commentAcceptanceRate)}</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">Hours Saved</div>
+              <div class="metric-value">${fmtNum(account.reviewerHoursSaved)} hrs</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">Avg Merge Time</div>
+              <div class="metric-value">
+                ${fmtDecimal(account.avgTimeToMerge)}d
+                ${trendMarkup(account.mergeTimeTrend)}
+              </div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">AI First Review</div>
+              <div class="metric-value ${metricClass("prCoverage", account.prCoverage, account)}">${fmtPct(account.prCoverage)}</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">Bugs / PR</div>
+              <div class="metric-value ${metricClass("bugs", account.bugsCaughtPerPr, account)}">${fmtDecimal(account.bugsCaughtPerPr)}</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">Last Active</div>
+              <div class="metric-value ${metricClass("lastActive", account.daysSinceLastActive, account)}">${account.daysSinceLastActive}d ago</div>
+            </div>
+          </div>
+          <div class="recommended-action ${actionClass}">
+            <span class="action-label">Recommended Action</span>
+            <span class="action-text">${account.recommendedAction}</span>
+          </div>
+        </article>
+      `;
+    }
+
+    function init() {
+      const atRisk = accounts.filter(a => a.healthTier === "At Risk");
+      const expand = accounts.filter(a => a.healthTier === "Expand");
+      const monitor = accounts.filter(a => a.healthTier === "Monitor");
+
+      document.getElementById("total-accounts").textContent = accounts.length;
+      document.getElementById("total-at-risk").textContent = atRisk.length;
+      document.getElementById("total-expand").textContent = expand.length;
+      document.getElementById("monitor-count").textContent = monitor.length;
+
+      document.getElementById("attention-count").textContent =
+        atRisk.length + " account" + (atRisk.length !== 1 ? "s" : "");
+      document.getElementById("expand-count").textContent =
+        expand.length + " account" + (expand.length !== 1 ? "s" : "");
+
+      document.getElementById("attention-list").innerHTML = atRisk.length
+        ? atRisk.map(renderAccountCard).join("")
+        : '<div class="empty-state">No at-risk accounts — great news!</div>';
+
+      document.getElementById("expand-list").innerHTML = expand.length
+        ? expand.map(renderAccountCard).join("")
+        : '<div class="empty-state">No expansion opportunities identified.</div>';
+
+      document.getElementById("generated-date").textContent =
+        new Date().toLocaleDateString("en-US", {
+          weekday: "short",
+          year: "numeric",
+          month: "short",
+          day: "numeric"
+        });
+    }
+
+    init();
+  </script>
+</body>
+</html>
